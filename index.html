@@ -79,7 +79,7 @@ nav .dot.on{display:block;animation:pl 1.6s ease-in-out infinite}
 </style>
 <header id="hdr">
  <div class="top">
-  <div class="logo">
+  <div class="logo" id="logo" style="cursor:pointer;user-select:none;-webkit-user-select:none">
    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#2f6bf0"/><path d="M9 27l7-8 5 4 10-11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 12h6v6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
    <div><b>El Lobo de Clase</b><span>Rango: <em id="rank"></em></span></div>
   </div>
@@ -419,6 +419,38 @@ html.js .card.in .dg polyline{stroke-dashoffset:0}
 #tip{position:fixed;z-index:10;max-width:280px;background:rgba(18,24,36,.96);border:1px solid var(--edge2);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.45;color:#dbe3ef;box-shadow:0 14px 34px rgba(0,0,0,.55);opacity:0;transform:translateY(4px);transition:opacity .18s,transform .18s;pointer-events:none}
 #tip.on{opacity:1;transform:none}
 </style>
+<style>
+#adm{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(3,5,9,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#adm[hidden]{display:none}
+.admp{width:min(100%,360px);padding:20px;display:grid;gap:12px;background:rgba(16,21,32,.96);animation:vin .25s ease}
+.admp h3{font-size:18px}
+.admp input{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--edge2);border-radius:12px;padding:10px 12px;width:100%}
+.admp input:focus{outline:2px solid var(--blue);outline-offset:1px}
+.admp .r{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.admp button{background:rgba(255,255,255,.07);border:1px solid var(--edge);font-weight:600;font-size:14px}
+.admp .pri{background:var(--blue2);border-color:var(--blue)}
+.admp .err{color:var(--down);font-size:13px;min-height:18px;margin:0}
+#admLock,#admOpen{display:grid;gap:10px}#admLock[hidden],#admOpen[hidden]{display:none}#admLock p,#admLock h3{margin:0}
+</style>
+<div id="adm" hidden role="dialog" aria-modal="true" aria-labelledby="admT">
+ <div class="admp glass">
+  <div id="admLock">
+   <h3 id="admT">Panel de control</h3>
+   <p class="lbl" style="margin:4px 0 10px">Introduce la contraseña</p>
+   <input id="admPw" type="password" inputmode="numeric" autocomplete="off" placeholder="Contraseña">
+   <p class="err" id="admErr"></p>
+   <div class="r" style="grid-template-columns:1fr 1fr"><button id="admX1">Cancelar</button><button class="pri" id="admGo">Entrar</button></div>
+  </div>
+  <div id="admOpen" hidden>
+   <h3>Ajustar efectivo</h3>
+   <p class="lbl" style="margin:4px 0 0">Ahora tienes <b class="num" id="admNow" style="color:#fff"></b></p>
+   <input id="admVal" type="number" inputmode="decimal" min="0" step="any" placeholder="Nueva cantidad">
+   <button class="pri" id="admSet">Poner esta cantidad</button>
+   <div class="r"><button data-a="1e3">+1 K</button><button data-a="1e6">+1 M</button><button data-a="1e9">+1 B</button><button data-m="10">×10</button><button data-m="0.5">÷2</button><button data-z="1">A cero</button></div>
+   <button id="admX2">Cerrar</button>
+  </div>
+ </div>
+</div>
 <canvas id="fx"></canvas>
 <div id="toasts" aria-live="polite"></div>
 <div id="tip" role="tooltip"></div>
@@ -893,6 +925,19 @@ addEventListener('hashchange',()=>show(location.hash.slice(1)));
 const setHH=()=>document.documentElement.style.setProperty('--hh',$('hdr').offsetHeight+'px');new ResizeObserver(setHH).observe($('hdr'));setHH();
 $('mute2').addEventListener('click',()=>$('mute').click());
 let armed2=0;$('reset2').addEventListener('click',()=>{if(!armed2){armed2=1;$('reset2').textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{armed2=0;$('reset2').textContent='Reiniciar partida'},3000);return}armed2=0;$('reset2').textContent='Reiniciar partida';$('reset').click();$('reset').click();location.hash='mercado'});
+
+/* ---------- panel de control (3 toques en el logo) ---------- */
+{let taps=0,tt=0;const adm=$('adm');
+ const openA=()=>{adm.hidden=false;$('admLock').hidden=false;$('admOpen').hidden=true;$('admPw').value='';$('admErr').textContent='';setTimeout(()=>$('admPw').focus(),50)};
+ const closeA=()=>{adm.hidden=true};
+ const refA=()=>{$('admNow').textContent=fmt(S.cash)};
+ $('logo').addEventListener('click',()=>{const n=Date.now();taps=n-tt<600?taps+1:1;tt=n;if(taps>=3){taps=0;openA()}});
+ const tryPw=()=>{if($('admPw').value==='1109'){$('admLock').hidden=true;$('admOpen').hidden=false;$('admVal').value=Math.floor(S.cash);refA();SFX.sig()}else{$('admErr').textContent='Contraseña incorrecta';SFX.loss();$('admPw').select()}};
+ $('admGo').addEventListener('click',tryPw);$('admPw').addEventListener('keydown',e=>{if(e.key==='Enter')tryPw()});
+ $('admSet').addEventListener('click',()=>{const v=parseFloat($('admVal').value);if(!isFinite(v)||v<0)return toast('Escribe una cantidad válida','r');S.cash=v;refA();update();toast('Efectivo ajustado a '+fmt(v),'g')});
+ adm.querySelector('.r:not([style])').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a)S.cash+=+b.dataset.a;if(b.dataset.m)S.cash*=+b.dataset.m;if(b.dataset.z)S.cash=0;$('admVal').value=Math.floor(S.cash);refA();SFX.click();update()});
+ $('admX1').addEventListener('click',closeA);$('admX2').addEventListener('click',closeA);
+ adm.addEventListener('click',e=>{if(e.target===adm)closeA()});addEventListener('keydown',e=>{if(e.key==='Escape'&&!adm.hidden)closeA()});}
 
 /* ---------- aparición al hacer scroll ---------- */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
